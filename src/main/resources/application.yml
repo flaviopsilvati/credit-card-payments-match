@@ -1,1 +1,17 @@
+organizze:
+  source: ${ORGANIZZE_SOURCE:api}
+  api:
+    base-url: https://api.organizze.com.br/rest/v2
+    email: ${ORGANIZZE_EMAIL:}
+    key: ${ORGANIZZE_API_KEY:}
+    user-agent: ${ORGANIZZE_USER_AGENT:}
+    invoice-lookback-months: 12
+    invoice-lookahead-months: 2
 
+gemini:
+  api:
+    enabled: ${GEMINI_ENABLED:true}
+    base-url: https://generativelanguage.googleapis.com
+    key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_MODEL:gemini-helium}
+    timeout-seconds: 30
