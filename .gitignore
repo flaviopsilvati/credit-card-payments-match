@@ -36,3 +36,4 @@ build/
 src/main/resources/**.txt
 src/main/resources/application-local.yml
 .DS_Store
+prompt.md
