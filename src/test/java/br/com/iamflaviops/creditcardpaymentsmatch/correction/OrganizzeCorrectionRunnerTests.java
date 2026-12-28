@@ -1,7 +1,9 @@
 package br.com.iamflaviops.creditcardpaymentsmatch.correction;
 
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeApiClient;
+import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeApiException;
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeCategory;
+import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeInvoice;
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeInvoiceExpanded;
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeInvoiceTransaction;
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeReadOnlyException;
@@ -360,7 +362,7 @@ public class OrganizzeCorrectionRunnerTests {
             new OrganizzeCategory(4, "Alimentação", "expenses", false)
         ));
         when(enricher.isEnabled()).thenReturn(true);
-        when(enricher.enrich(any(), any(), any())).thenReturn(
+        when(enricher.enrich(any(), any(), any(), any())).thenReturn(
             new br.com.iamflaviops.creditcardpaymentsmatch.gemini.CorrectionSuggestions(
                 java.util.Map.of(
                     1,
@@ -416,7 +418,7 @@ public class OrganizzeCorrectionRunnerTests {
 
         when(apiClient.listCategories()).thenReturn(List.of());
         when(enricher.isEnabled()).thenReturn(true);
-        when(enricher.enrich(any(), any(), any())).thenReturn(
+        when(enricher.enrich(any(), any(), any(), any())).thenReturn(
             br.com.iamflaviops.creditcardpaymentsmatch.gemini.CorrectionSuggestions.empty()
         );
 
@@ -433,6 +435,81 @@ public class OrganizzeCorrectionRunnerTests {
         var output = outBytes.toString(StandardCharsets.UTF_8);
         assertTrue(output.contains("Analisando divergências com o Gemini"));
         assertTrue(output.contains("sem sugestões ("));
+        assertTrue(output.contains("Nenhuma alteração foi feita"));
+    }
+
+    @Test
+    void proposeAndApplyShouldForwardLastPaidInvoiceTransactionsToGeminiEnricher() {
+        var apiClient = mock(OrganizzeApiClient.class);
+        var enricher = mock(br.com.iamflaviops.creditcardpaymentsmatch.gemini.OrganizzeCorrectionEnricher.class);
+
+        when(apiClient.listCategories()).thenReturn(List.of(
+            new OrganizzeCategory(10, "Mercado", "expenses", false)
+        ));
+        when(apiClient.listInvoices(42L, LocalDate.of(2025, 12, 1), LocalDate.of(2026, 12, 31))).thenReturn(List.of(
+            // Current invoice (even if paid, must be ignored)
+            new OrganizzeInvoice(323, LocalDate.of(2026, 12, 25), LocalDate.of(2026, 11, 15), LocalDate.of(2026, 12, 14), 5000, 5000, 0, 42),
+            // Future zeroed invoice (must be ignored)
+            new OrganizzeInvoice(324, LocalDate.of(2027, 1, 25), LocalDate.of(2026, 12, 15), LocalDate.of(2027, 1, 14), 0, 0, 0, 42),
+            // Partially paid invoice (must be ignored)
+            new OrganizzeInvoice(322, LocalDate.of(2026, 11, 25), LocalDate.of(2026, 10, 15), LocalDate.of(2026, 11, 14), 6000, 3000, 3000, 42),
+            // Most recent fully paid invoice (must be selected)
+            new OrganizzeInvoice(321, LocalDate.of(2026, 10, 25), LocalDate.of(2026, 9, 15), LocalDate.of(2026, 10, 14), 4500, 4500, 0, 42),
+            // Older fully paid invoice (must not win over 321)
+            new OrganizzeInvoice(320, LocalDate.of(2026, 9, 25), LocalDate.of(2026, 8, 15), LocalDate.of(2026, 9, 14), 4000, 4000, 0, 42)
+        ));
+        var lastPaidTx = List.of(
+            new OrganizzeInvoiceTransaction(500, "Padaria Central", LocalDate.of(2026, 10, 10), true, -2500, 1, 1, false, 10L)
+        );
+        when(apiClient.getInvoice(42L, 321L)).thenReturn(new OrganizzeInvoiceExpanded(
+            321, LocalDate.of(2026, 10, 25), LocalDate.of(2026, 9, 15), LocalDate.of(2026, 10, 14),
+            4500, 4500, 0, 42, lastPaidTx, List.of()
+        ));
+        when(enricher.isEnabled()).thenReturn(true);
+        when(enricher.enrich(any(), any(), any(), any())).thenReturn(
+            br.com.iamflaviops.creditcardpaymentsmatch.gemini.CorrectionSuggestions.empty()
+        );
+
+        var outBytes = new ByteArrayOutputStream();
+        var runner = new OrganizzeCorrectionRunner(
+            apiClient,
+            enricher,
+            new BufferedReader(new StringReader("n\n")),
+            new PrintStream(outBytes, true, StandardCharsets.UTF_8)
+        );
+
+        runner.proposeAndApply(samplePlan(), List.of());
+
+        verify(apiClient).getInvoice(42L, 321L);
+        verify(enricher).enrich(any(), any(), any(), org.mockito.ArgumentMatchers.eq(lastPaidTx));
+    }
+
+    @Test
+    void proposeAndApplyShouldFallbackGracefullyWhenLastPaidInvoiceLookupFails() {
+        var apiClient = mock(OrganizzeApiClient.class);
+        var enricher = mock(br.com.iamflaviops.creditcardpaymentsmatch.gemini.OrganizzeCorrectionEnricher.class);
+
+        when(apiClient.listCategories()).thenReturn(List.of());
+        when(apiClient.listInvoices(42L, LocalDate.of(2025, 12, 1), LocalDate.of(2026, 12, 31)))
+            .thenThrow(new OrganizzeApiException("API timeout"));
+        when(enricher.isEnabled()).thenReturn(true);
+        when(enricher.enrich(any(), any(), any(), any())).thenReturn(
+            br.com.iamflaviops.creditcardpaymentsmatch.gemini.CorrectionSuggestions.empty()
+        );
+
+        var outBytes = new ByteArrayOutputStream();
+        var runner = new OrganizzeCorrectionRunner(
+            apiClient,
+            enricher,
+            new BufferedReader(new StringReader("n\n")),
+            new PrintStream(outBytes, true, StandardCharsets.UTF_8)
+        );
+
+        runner.proposeAndApply(samplePlan(), List.of());
+
+        verify(enricher).enrich(any(), any(), any(), org.mockito.ArgumentMatchers.eq(List.of()));
+        var output = outBytes.toString(StandardCharsets.UTF_8);
+        assertTrue(output.contains("não foi possível carregar a última fatura paga"));
         assertTrue(output.contains("Nenhuma alteração foi feita"));
     }
 }

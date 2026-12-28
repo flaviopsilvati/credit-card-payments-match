@@ -155,4 +155,41 @@ public class OrganizzeCorrectionEnricherTests {
         org.mockito.Mockito.doReturn("not-json").when(client).generateStructuredJson(anyString(), anyMap());
         assertTrue(enricher.enrich(samplePlan(), List.of(), List.of()).isEmpty());
     }
+
+    @Test
+    void buildPromptShouldIncludeLastPaidInvoiceExamplesDeduplicatedAndCapped() {
+        var client = mock(GeminiClient.class);
+        var enricher = new OrganizzeCorrectionEnricher(enabledProperties(), client, new ObjectMapper());
+
+        var categories = List.of(
+            new OrganizzeCategory(10, "Mercado", "expenses", false),
+            new OrganizzeCategory(20, "Transporte", "expenses", false)
+        );
+        var currentTransactions = List.of(
+            new OrganizzeInvoiceTransaction(1, "Carrefour", LocalDate.of(2026, 12, 1), true, -10000, 1, 1, false, 10L)
+        );
+
+        var lastPaidTransactions = new java.util.ArrayList<OrganizzeInvoiceTransaction>();
+        // Duplicate of current invoice (different case/whitespace) — should be deduplicated
+        lastPaidTransactions.add(new OrganizzeInvoiceTransaction(2, " carrefour ", LocalDate.of(2026, 11, 1), true, -9000, 1, 1, false, 10L));
+        // Uncategorized — should be skipped
+        lastPaidTransactions.add(new OrganizzeInvoiceTransaction(3, "Sem Categoria", LocalDate.of(2026, 11, 2), true, -5000, 1, 1, false, null));
+        // 45 distinct categorized entries — capped at MAX_LAST_PAID_EXAMPLES (40)
+        for (int i = 1; i <= 45; i++) {
+            lastPaidTransactions.add(new OrganizzeInvoiceTransaction(
+                100 + i, "Loja " + i, LocalDate.of(2026, 11, 3), true, -1000, 1, 1, false, 20L
+            ));
+        }
+
+        var prompt = enricher.buildPrompt(samplePlan(), categories, currentTransactions, lastPaidTransactions);
+
+        assertTrue(prompt.contains("Exemplos de lançamentos já categorizados nesta fatura"));
+        assertTrue(prompt.contains("  - Carrefour -> Mercado\n"));
+        assertTrue(prompt.contains("Exemplos de lançamentos da última fatura paga no Organizze"));
+        assertTrue(!prompt.contains("carrefour -> Mercado"));
+        assertTrue(!prompt.contains("Sem Categoria"));
+        assertTrue(prompt.contains("  - Loja 1 -> Transporte\n"));
+        assertTrue(prompt.contains("  - Loja 40 -> Transporte\n"));
+        assertTrue(!prompt.contains("  - Loja 41 -> Transporte\n"));
+    }
 }

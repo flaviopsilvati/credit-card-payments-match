@@ -4,7 +4,9 @@ import br.com.iamflaviops.creditcardpaymentsmatch.gemini.CorrectionSuggestions;
 import br.com.iamflaviops.creditcardpaymentsmatch.gemini.OrganizzeCorrectionEnricher;
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeApiClient;
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeApiException;
+import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeApiProperties;
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeCategory;
+import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeInvoice;
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeInvoiceExpanded;
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeInvoiceTransaction;
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeReadOnlyException;
@@ -17,6 +19,7 @@ import org.springframework.stereotype.Component;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
@@ -29,21 +32,25 @@ public class OrganizzeCorrectionRunner {
     private static final DateTimeFormatter MONTH_YEAR = DateTimeFormatter.ofPattern("MM/yyyy");
     private static final DateTimeFormatter FULL_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
+    private static final int DEFAULT_INVOICE_LOOKBACK_MONTHS = 12;
+
     private final OrganizzeApiClient apiClient;
     private final OrganizzeCorrectionEnricher enricher;
+    private final int invoiceLookbackMonths;
     private final BufferedReader input;
     private final PrintStream output;
 
     @Autowired
     public OrganizzeCorrectionRunner(
             OrganizzeApiClient apiClient,
+            OrganizzeApiProperties apiProperties,
             OrganizzeCorrectionEnricher enricher,
             @Qualifier("terminalReader") BufferedReader input) {
-        this(apiClient, enricher, input, System.out);
+        this(apiClient, enricher, apiProperties.getInvoiceLookbackMonths(), input, System.out);
     }
 
     OrganizzeCorrectionRunner(OrganizzeApiClient apiClient, BufferedReader input, PrintStream output) {
-        this(apiClient, null, input, output);
+        this(apiClient, null, DEFAULT_INVOICE_LOOKBACK_MONTHS, input, output);
     }
 
     OrganizzeCorrectionRunner(
@@ -51,8 +58,18 @@ public class OrganizzeCorrectionRunner {
             OrganizzeCorrectionEnricher enricher,
             BufferedReader input,
             PrintStream output) {
+        this(apiClient, enricher, DEFAULT_INVOICE_LOOKBACK_MONTHS, input, output);
+    }
+
+    OrganizzeCorrectionRunner(
+            OrganizzeApiClient apiClient,
+            OrganizzeCorrectionEnricher enricher,
+            int invoiceLookbackMonths,
+            BufferedReader input,
+            PrintStream output) {
         this.apiClient = apiClient;
         this.enricher = enricher;
+        this.invoiceLookbackMonths = invoiceLookbackMonths;
         this.input = input;
         this.output = output;
     }
@@ -77,9 +94,15 @@ public class OrganizzeCorrectionRunner {
             } catch (OrganizzeApiException e) {
                 output.printf("Aviso: não foi possível carregar categorias para sugestões do Gemini: %s%n", e.getMessage());
             }
+            var lastPaidTransactions = loadLastPaidInvoiceTransactions(plan);
             output.println();
             try (var progress = TerminalProgressIndicator.start(output, "Analisando divergências com o Gemini")) {
-                suggestions = enricher.enrich(plan, categories != null ? categories : List.of(), invoiceTransactions);
+                suggestions = enricher.enrich(
+                    plan,
+                    categories != null ? categories : List.of(),
+                    invoiceTransactions,
+                    lastPaidTransactions
+                );
                 progress.complete(suggestions.isEmpty() ? "sem sugestões" : "pronto");
             }
         }
@@ -300,6 +323,30 @@ public class OrganizzeCorrectionRunner {
                 return normalized.charAt(0);
             }
             output.println("Opção inválida. Informe 's', 'p' ou 'c'.");
+        }
+    }
+
+    private List<OrganizzeInvoiceTransaction> loadLastPaidInvoiceTransactions(CorrectionPlan plan) {
+        try {
+            var referenceDate = plan.invoiceDueDate() != null ? plan.invoiceDueDate() : LocalDate.now();
+            var startDate = referenceDate.minusMonths(invoiceLookbackMonths).withDayOfMonth(1);
+            var endDate = referenceDate.withDayOfMonth(referenceDate.lengthOfMonth());
+
+            var lastPaid = apiClient.listInvoices(plan.creditCardId(), startDate, endDate).stream()
+                .filter(inv -> inv.id() != plan.invoiceId())
+                .filter(inv -> inv.paymentAmountCents() > 0 && inv.balanceCents() <= 0)
+                .sorted(Comparator.comparing(OrganizzeInvoice::date, Comparator.nullsLast(Comparator.reverseOrder())))
+                .findFirst();
+
+            if (lastPaid.isEmpty()) {
+                return List.of();
+            }
+
+            var expanded = apiClient.getInvoice(plan.creditCardId(), lastPaid.get().id());
+            return expanded.transactions() != null ? expanded.transactions() : List.of();
+        } catch (OrganizzeApiException e) {
+            output.printf("Aviso: não foi possível carregar a última fatura paga para sugestões do Gemini: %s%n", e.getMessage());
+            return List.of();
         }
     }
 

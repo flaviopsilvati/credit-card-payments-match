@@ -14,9 +14,12 @@ import java.io.IOException;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Component
@@ -24,6 +27,7 @@ public class OrganizzeCorrectionEnricher {
 
     private static final DateTimeFormatter FULL_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final int MAX_EXAMPLES = 25;
+    static final int MAX_LAST_PAID_EXAMPLES = 40;
     private static final int MAX_DESCRIPTION_LENGTH = 100;
 
     private static final Map<String, Object> RESPONSE_SCHEMA = Map.of(
@@ -84,12 +88,20 @@ public class OrganizzeCorrectionEnricher {
             CorrectionPlan plan,
             List<OrganizzeCategory> categories,
             List<OrganizzeInvoiceTransaction> invoiceTransactions) {
+        return enrich(plan, categories, invoiceTransactions, List.of());
+    }
+
+    public CorrectionSuggestions enrich(
+            CorrectionPlan plan,
+            List<OrganizzeCategory> categories,
+            List<OrganizzeInvoiceTransaction> invoiceTransactions,
+            List<OrganizzeInvoiceTransaction> lastPaidInvoiceTransactions) {
         if (!properties.isConfigured() || plan == null || plan.isEmpty()) {
             return CorrectionSuggestions.empty();
         }
 
         try {
-            var prompt = buildPrompt(plan, categories, invoiceTransactions);
+            var prompt = buildPrompt(plan, categories, invoiceTransactions, lastPaidInvoiceTransactions);
             var rawJson = geminiClient.generateStructuredJson(prompt, RESPONSE_SCHEMA);
             return parseAndValidate(rawJson, plan, categories);
         } catch (GeminiApiException e) {
@@ -105,6 +117,14 @@ public class OrganizzeCorrectionEnricher {
             CorrectionPlan plan,
             List<OrganizzeCategory> categories,
             List<OrganizzeInvoiceTransaction> invoiceTransactions) {
+        return buildPrompt(plan, categories, invoiceTransactions, List.of());
+    }
+
+    String buildPrompt(
+            CorrectionPlan plan,
+            List<OrganizzeCategory> categories,
+            List<OrganizzeInvoiceTransaction> invoiceTransactions,
+            List<OrganizzeInvoiceTransaction> lastPaidInvoiceTransactions) {
         var sb = new StringBuilder();
         sb.append("Você é um assistente de conciliação financeira pessoal para um usuário brasileiro do Organizze.\n");
         sb.append("Analise as ações determinísticas (CREATE e DELETE) abaixo para igualar a fatura do Bradesco ao Organizze.\n");
@@ -153,10 +173,19 @@ public class OrganizzeCorrectionEnricher {
             }
         }
 
-        var examples = buildExamples(categories, invoiceTransactions);
-        if (!examples.isEmpty()) {
+        var seenDescriptions = new HashSet<String>();
+        var currentExamples = buildExamples(categories, invoiceTransactions, MAX_EXAMPLES, seenDescriptions);
+        if (!currentExamples.isEmpty()) {
             sb.append("\nExemplos de lançamentos já categorizados nesta fatura (padrão do usuário):\n");
-            examples.forEach((description, categoryName) ->
+            currentExamples.forEach((description, categoryName) ->
+                sb.append(String.format("  - %s -> %s\n", description, categoryName))
+            );
+        }
+
+        var lastPaidExamples = buildExamples(categories, lastPaidInvoiceTransactions, MAX_LAST_PAID_EXAMPLES, seenDescriptions);
+        if (!lastPaidExamples.isEmpty()) {
+            sb.append("\nExemplos de lançamentos da última fatura paga no Organizze (referência de nomes e categorias):\n");
+            lastPaidExamples.forEach((description, categoryName) ->
                 sb.append(String.format("  - %s -> %s\n", description, categoryName))
             );
         }
@@ -166,7 +195,9 @@ public class OrganizzeCorrectionEnricher {
 
     private Map<String, String> buildExamples(
             List<OrganizzeCategory> categories,
-            List<OrganizzeInvoiceTransaction> invoiceTransactions) {
+            List<OrganizzeInvoiceTransaction> invoiceTransactions,
+            int maxExamples,
+            Set<String> seenNormalizedDescriptions) {
         if (categories == null || categories.isEmpty() || invoiceTransactions == null || invoiceTransactions.isEmpty()) {
             return Map.of();
         }
@@ -175,13 +206,17 @@ public class OrganizzeCorrectionEnricher {
 
         var examples = new LinkedHashMap<String, String>();
         for (var tx : invoiceTransactions) {
-            if (examples.size() >= MAX_EXAMPLES) {
+            if (examples.size() >= maxExamples) {
                 break;
             }
             if (tx.amountCents() < 0 && tx.categoryId() != null && tx.description() != null && !tx.description().isBlank()) {
                 var catName = categoryNames.get(tx.categoryId());
                 if (catName != null) {
-                    examples.putIfAbsent(tx.description().trim(), catName);
+                    var trimmed = tx.description().trim();
+                    var normalized = trimmed.toLowerCase(Locale.ROOT);
+                    if (seenNormalizedDescriptions.add(normalized)) {
+                        examples.put(trimmed, catName);
+                    }
                 }
             }
         }
