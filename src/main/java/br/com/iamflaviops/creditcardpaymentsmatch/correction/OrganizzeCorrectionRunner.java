@@ -77,7 +77,11 @@ public class OrganizzeCorrectionRunner {
             } catch (OrganizzeApiException e) {
                 output.printf("Aviso: não foi possível carregar categorias para sugestões do Gemini: %s%n", e.getMessage());
             }
-            suggestions = enricher.enrich(plan, categories != null ? categories : List.of(), invoiceTransactions);
+            output.println();
+            try (var progress = TerminalProgressIndicator.start(output, "Analisando divergências com o Gemini")) {
+                suggestions = enricher.enrich(plan, categories != null ? categories : List.of(), invoiceTransactions);
+                progress.complete(suggestions.isEmpty() ? "sem sugestões" : "pronto");
+            }
         }
 
         var categoryNames = buildCategoryNameMap(categories);

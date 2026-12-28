@@ -399,11 +399,40 @@ public class OrganizzeCorrectionRunnerTests {
         assertTrue(captor.getValue().notes().contains("Original Bradesco: ConectC*FlavioSilv"));
 
         var output = outBytes.toString(StandardCharsets.UTF_8);
+        assertTrue(output.contains("Analisando divergências com o Gemini"));
+        assertTrue(output.contains("pronto ("));
         assertTrue(output.contains("enriquecidas pelo Gemini"));
         assertTrue(output.contains("ConectCar (original: ConectC*FlavioSilv)"));
         assertTrue(output.contains("[cat. sugerida: Transporte]"));
         assertTrue(output.contains("Observações do Gemini:"));
         assertTrue(output.contains("Possível recarga de pedágio ainda não registrada."));
         assertTrue(output.contains("(Enter para aceitar sugestão: Transporte)"));
+    }
+
+    @Test
+    void proposeAndApplyShouldShowNoSuggestionsStatusWhenGeminiReturnsEmpty() {
+        var apiClient = mock(OrganizzeApiClient.class);
+        var enricher = mock(br.com.iamflaviops.creditcardpaymentsmatch.gemini.OrganizzeCorrectionEnricher.class);
+
+        when(apiClient.listCategories()).thenReturn(List.of());
+        when(enricher.isEnabled()).thenReturn(true);
+        when(enricher.enrich(any(), any(), any())).thenReturn(
+            br.com.iamflaviops.creditcardpaymentsmatch.gemini.CorrectionSuggestions.empty()
+        );
+
+        var outBytes = new ByteArrayOutputStream();
+        var runner = new OrganizzeCorrectionRunner(
+            apiClient,
+            enricher,
+            new BufferedReader(new StringReader("n\n")),
+            new PrintStream(outBytes, true, StandardCharsets.UTF_8)
+        );
+
+        runner.proposeAndApply(samplePlan(), List.of());
+
+        var output = outBytes.toString(StandardCharsets.UTF_8);
+        assertTrue(output.contains("Analisando divergências com o Gemini"));
+        assertTrue(output.contains("sem sugestões ("));
+        assertTrue(output.contains("Nenhuma alteração foi feita"));
     }
 }
