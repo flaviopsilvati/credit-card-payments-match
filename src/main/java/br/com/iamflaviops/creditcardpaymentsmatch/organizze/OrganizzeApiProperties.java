@@ -1,9 +1,5 @@
 package br.com.iamflaviops.creditcardpaymentsmatch.organizze;
 
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.util.StringUtils;
-
-@ConfigurationProperties(prefix = "organizze.api")
 public class OrganizzeApiProperties {
 
     private String baseUrl = "https://api.organizze.com.br/rest/v2";
@@ -62,7 +58,7 @@ public class OrganizzeApiProperties {
     }
 
     public String resolvedUserAgent() {
-        if (StringUtils.hasText(userAgent)) {
+        if (hasText(userAgent)) {
             return userAgent.trim();
         }
         return "credit-card-payments-match/1.0 (" + email.trim() + ")";
@@ -74,15 +70,19 @@ public class OrganizzeApiProperties {
     }
 
     public void validate() {
-        if (!StringUtils.hasText(baseUrl)) {
+        if (!hasText(baseUrl)) {
             throw new OrganizzeApiException("organizze.api.base-url must not be blank.");
         }
-        if (!StringUtils.hasText(email) || !StringUtils.hasText(key)) {
+        if (!hasText(email) || !hasText(key)) {
             throw new OrganizzeApiException(
                 "Missing Organizze API credentials. Set ORGANIZZE_EMAIL and ORGANIZZE_API_KEY "
                     + "environment variables (or configure organizze.api.email / organizze.api.key "
                     + "in src/main/resources/application-local.yml)."
             );
         }
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 }

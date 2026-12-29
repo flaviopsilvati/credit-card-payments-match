@@ -50,7 +50,7 @@ public class CreditCardPaymentsMatchApplicationRunnerTests {
             bradescoReader, organizzeReader, properties, selector, mapper, planner, correctionRunner, matcher, "file"
         );
 
-        app.commandLineRunner().run();
+        app.run();
 
         verify(organizzeReader).read(Paths.get("src", "main", "resources", "organizze.txt"));
         verify(bradescoReader).read(Paths.get("src", "main", "resources", "bradesco.txt"));
@@ -89,7 +89,7 @@ public class CreditCardPaymentsMatchApplicationRunnerTests {
             bradescoReader, organizzeReader, properties, selector, mapper, planner, correctionRunner, matcher, "api"
         );
 
-        app.commandLineRunner().run();
+        app.run();
 
         verify(properties).validate();
         verify(selector).selectInvoice();
@@ -115,7 +115,7 @@ public class CreditCardPaymentsMatchApplicationRunnerTests {
             "unknown"
         );
 
-        var ex = assertThrows(IllegalArgumentException.class, () -> app.commandLineRunner().run());
+        var ex = assertThrows(IllegalArgumentException.class, app::run);
         assertTrue(ex.getMessage().contains("unknown"));
     }
 
@@ -153,7 +153,7 @@ public class CreditCardPaymentsMatchApplicationRunnerTests {
             "API"
         );
 
-        app.commandLineRunner().run();
+        app.run();
 
         verify(correctionRunner).proposeAndApply(plan, invoice.transactions());
     }

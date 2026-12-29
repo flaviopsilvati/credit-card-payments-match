@@ -1,7 +1,6 @@
 package br.com.iamflaviops.creditcardpaymentsmatch.matcher;
 
 import br.com.iamflaviops.creditcardpaymentsmatch.model.Transaction;
-import org.springframework.stereotype.Component;
 
 import java.time.MonthDay;
 import java.util.ArrayList;
@@ -12,7 +11,6 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-@Component
 public class StatementsMatcher {
 
     private record DatedResult(MonthDay date, String message) {

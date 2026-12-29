@@ -12,9 +12,6 @@ import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeInvoiceTran
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeReadOnlyException;
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeStatementMapper;
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeTransactionRequest;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.stereotype.Component;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -26,7 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-@Component
 public class OrganizzeCorrectionRunner {
 
     private static final DateTimeFormatter MONTH_YEAR = DateTimeFormatter.ofPattern("MM/yyyy");
@@ -40,12 +36,11 @@ public class OrganizzeCorrectionRunner {
     private final BufferedReader input;
     private final PrintStream output;
 
-    @Autowired
     public OrganizzeCorrectionRunner(
             OrganizzeApiClient apiClient,
             OrganizzeApiProperties apiProperties,
             OrganizzeCorrectionEnricher enricher,
-            @Qualifier("terminalReader") BufferedReader input) {
+            BufferedReader input) {
         this(apiClient, enricher, apiProperties.getInvoiceLookbackMonths(), input, System.out);
     }
 

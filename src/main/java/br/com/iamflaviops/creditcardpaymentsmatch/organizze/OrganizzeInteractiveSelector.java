@@ -1,9 +1,5 @@
 package br.com.iamflaviops.creditcardpaymentsmatch.organizze;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.stereotype.Component;
-
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -13,7 +9,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
 
-@Component
 public class OrganizzeInteractiveSelector {
 
     private static final int MAX_INVOICE_OPTIONS = 6;
@@ -27,11 +22,10 @@ public class OrganizzeInteractiveSelector {
     private final PrintStream output;
     private final Clock clock;
 
-    @Autowired
     public OrganizzeInteractiveSelector(
             OrganizzeApiClient apiClient,
             OrganizzeApiProperties properties,
-            @Qualifier("terminalReader") BufferedReader input) {
+            BufferedReader input) {
         this(
             apiClient,
             properties,

@@ -3,7 +3,6 @@ package br.com.iamflaviops.creditcardpaymentsmatch.correction;
 import br.com.iamflaviops.creditcardpaymentsmatch.model.BradescoEntry;
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeInvoiceExpanded;
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeInvoiceTransaction;
-import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 import java.time.MonthDay;
@@ -18,7 +17,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
-@Component
 public class OrganizzeCorrectionPlanner {
 
     private record ResolvedBradescoEntry(LocalDate date, BradescoEntry entry) {

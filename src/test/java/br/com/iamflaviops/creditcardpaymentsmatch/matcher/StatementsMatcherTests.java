@@ -2,19 +2,15 @@ package br.com.iamflaviops.creditcardpaymentsmatch.matcher;
 
 import br.com.iamflaviops.creditcardpaymentsmatch.model.Transaction;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 
 import java.time.MonthDay;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest
 public class StatementsMatcherTests {
 
-    @Autowired
-    private StatementsMatcher matcher;
+    private final StatementsMatcher matcher = new StatementsMatcher();
 
     @Test
     public void statementsMatcherGivenTwoIdenticalStatementsShouldReportNoDifferences() {

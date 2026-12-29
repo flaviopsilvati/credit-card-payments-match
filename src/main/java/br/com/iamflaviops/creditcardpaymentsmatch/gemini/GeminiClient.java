@@ -2,8 +2,6 @@ package br.com.iamflaviops.creditcardpaymentsmatch.gemini;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.net.URI;
@@ -15,7 +13,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
-@Component
 public class GeminiClient {
 
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
@@ -24,7 +21,6 @@ public class GeminiClient {
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
 
-    @Autowired
     public GeminiClient(GeminiApiProperties properties, ObjectMapper objectMapper) {
         this(
             properties,

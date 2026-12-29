@@ -1,7 +1,6 @@
 package br.com.iamflaviops.creditcardpaymentsmatch.organizze;
 
 import br.com.iamflaviops.creditcardpaymentsmatch.model.Transaction;
-import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
@@ -11,7 +10,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-@Component
 public class OrganizzeStatementMapper {
 
     private static final Locale PT_BR = new Locale("pt", "BR");

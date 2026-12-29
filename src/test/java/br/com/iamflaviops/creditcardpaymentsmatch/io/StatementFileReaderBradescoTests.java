@@ -3,8 +3,6 @@ package br.com.iamflaviops.creditcardpaymentsmatch.io;
 import br.com.iamflaviops.creditcardpaymentsmatch.model.BradescoEntry;
 import br.com.iamflaviops.creditcardpaymentsmatch.model.Transaction;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 
 import java.nio.file.Paths;
 import java.time.MonthDay;
@@ -12,11 +10,9 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest
 public class StatementFileReaderBradescoTests {
 
-    @Autowired
-    private StatementFileReaderBradesco reader;
+    private final StatementFileReaderBradesco reader = new StatementFileReaderBradesco();
 
     @Test
     public void statementFileReaderBradescoGivenValidFileShouldProduceTransactionsOrderedByFileWithMonthDayDates() {

@@ -1,9 +1,5 @@
 package br.com.iamflaviops.creditcardpaymentsmatch.gemini;
 
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.util.StringUtils;
-
-@ConfigurationProperties(prefix = "gemini.api")
 public class GeminiApiProperties {
 
     private boolean enabled = true;
@@ -54,13 +50,17 @@ public class GeminiApiProperties {
 
     public boolean isConfigured() {
         return enabled
-            && StringUtils.hasText(key)
-            && StringUtils.hasText(model)
-            && StringUtils.hasText(baseUrl);
+            && hasText(key)
+            && hasText(model)
+            && hasText(baseUrl);
     }
 
     public String normalizedBaseUrl() {
         var trimmed = baseUrl == null ? "" : baseUrl.trim();
         return trimmed.endsWith("/") ? trimmed.substring(0, trimmed.length() - 1) : trimmed;
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 }

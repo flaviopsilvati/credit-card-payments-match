@@ -2,8 +2,6 @@ package br.com.iamflaviops.creditcardpaymentsmatch.organizze;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.net.URI;
@@ -17,7 +15,6 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 
-@Component
 public class OrganizzeApiClient {
 
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
@@ -31,7 +28,6 @@ public class OrganizzeApiClient {
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
 
-    @Autowired
     public OrganizzeApiClient(OrganizzeApiProperties properties, ObjectMapper objectMapper) {
         this(
             properties,

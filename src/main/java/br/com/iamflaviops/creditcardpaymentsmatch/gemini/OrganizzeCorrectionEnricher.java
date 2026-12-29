@@ -6,9 +6,6 @@ import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeCategory;
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeInvoiceTransaction;
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeStatementMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.time.format.DateTimeFormatter;
@@ -22,7 +19,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-@Component
 public class OrganizzeCorrectionEnricher {
 
     private static final DateTimeFormatter FULL_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -65,8 +61,6 @@ public class OrganizzeCorrectionEnricher {
     ) {
     }
 
-    private final Logger logger = LoggerFactory.getLogger(OrganizzeCorrectionEnricher.class);
-
     private final GeminiApiProperties properties;
     private final GeminiClient geminiClient;
     private final ObjectMapper objectMapper;
@@ -105,10 +99,10 @@ public class OrganizzeCorrectionEnricher {
             var rawJson = geminiClient.generateStructuredJson(prompt, RESPONSE_SCHEMA);
             return parseAndValidate(rawJson, plan, categories);
         } catch (GeminiApiException e) {
-            logger.warn("Gemini enrichment unavailable, continuing with deterministic plan: {}", e.getMessage());
+            System.err.println("Aviso: enriquecimento do Gemini indisponível, seguindo com o plano determinístico: " + e.getMessage());
             return CorrectionSuggestions.empty();
         } catch (RuntimeException e) {
-            logger.warn("Unexpected error during Gemini enrichment, continuing with deterministic plan: {}", e.getMessage());
+            System.err.println("Aviso: erro inesperado no enriquecimento do Gemini, seguindo com o plano determinístico: " + e.getMessage());
             return CorrectionSuggestions.empty();
         }
     }

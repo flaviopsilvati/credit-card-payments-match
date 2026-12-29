@@ -2,10 +2,6 @@ package br.com.iamflaviops.creditcardpaymentsmatch.io;
 
 import br.com.iamflaviops.creditcardpaymentsmatch.model.BradescoEntry;
 import br.com.iamflaviops.creditcardpaymentsmatch.model.Transaction;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -17,7 +13,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-@Component
 public class StatementFileReaderBradesco implements StatementFileReader {
 
     private static final Map<String, Integer> MONTHS = Map.ofEntries(
@@ -32,8 +27,6 @@ public class StatementFileReaderBradesco implements StatementFileReader {
 
     private static final Pattern INSTALLMENT = Pattern.compile("Parcela\\s+(\\d{1,2})/(\\d{1,2})", Pattern.CASE_INSENSITIVE);
 
-    private final Logger logger = LoggerFactory.getLogger(StatementFileReaderBradesco.class);
-
     @Override
     public List<Transaction> read(Path path) {
         return readDetailed(path).stream()
@@ -46,7 +39,7 @@ public class StatementFileReaderBradesco implements StatementFileReader {
             var lines = reader.lines()
                 .filter(Objects::nonNull)
                 .map(String::trim)
-                .filter(StringUtils::hasLength)
+                .filter(s -> !s.isEmpty())
                 .toList();
 
             var entries = new ArrayList<BradescoEntry>();
@@ -60,7 +53,6 @@ public class StatementFileReaderBradesco implements StatementFileReader {
 
             for (int i = 0; i < lines.size(); i++) {
                 var line = lines.get(i);
-                logger.info("Line -> {}", line);
 
                 if (line.matches("\\d{1,2}") && i + 1 < lines.size() && MONTHS.containsKey(lines.get(i + 1))) {
                     pendingDay = line;
