@@ -80,6 +80,7 @@ public class AppConfigTests {
         assertFalse(config.geminiApiProperties().isEnabled());
         assertEquals("local-gemini-key", config.geminiApiProperties().getKey());
         assertEquals("local-model", config.geminiApiProperties().getModel());
+        assertEquals("gemini-hydrogen", config.geminiApiProperties().getFallbackModel());
     }
 
     @Test
@@ -95,11 +96,12 @@ public class AppConfigTests {
             """;
         var cl = classLoaderWith(Map.of("application.yml", baseYaml));
 
-        var config = AppConfig.load(cl, Map.of());
+        var config = AppConfig.load(cl, Map.of("GEMINI_FALLBACK_MODEL", "custom-fallback"));
 
         assertEquals("file", config.organizzeSource());
         assertEquals(18, config.organizzeApiProperties().getInvoiceLookbackMonths());
         assertEquals("gemini-helium", config.geminiApiProperties().getModel());
+        assertEquals("custom-fallback", config.geminiApiProperties().getFallbackModel());
         assertFalse(config.geminiApiProperties().isConfigured());
     }
 

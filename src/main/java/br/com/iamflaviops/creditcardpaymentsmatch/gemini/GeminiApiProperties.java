@@ -6,6 +6,7 @@ public class GeminiApiProperties {
     private String baseUrl = "https://generativelanguage.googleapis.com";
     private String key;
     private String model = "gemini-helium";
+    private String fallbackModel = "gemini-hydrogen";
     private int timeoutSeconds = 30;
 
     public boolean isEnabled() {
@@ -38,6 +39,14 @@ public class GeminiApiProperties {
 
     public void setModel(String model) {
         this.model = model;
+    }
+
+    public String getFallbackModel() {
+        return fallbackModel;
+    }
+
+    public void setFallbackModel(String fallbackModel) {
+        this.fallbackModel = fallbackModel;
     }
 
     public int getTimeoutSeconds() {

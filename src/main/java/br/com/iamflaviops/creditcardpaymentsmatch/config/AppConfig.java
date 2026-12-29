@@ -81,6 +81,7 @@ public final class AppConfig {
         gemini.setBaseUrl(getString(root, env, "gemini.api.base-url", gemini.getBaseUrl()));
         gemini.setKey(resolveEnvOverride(env, "GEMINI_API_KEY", getString(root, env, "gemini.api.key", "")));
         gemini.setModel(resolveEnvOverride(env, "GEMINI_MODEL", getString(root, env, "gemini.api.model", gemini.getModel())));
+        gemini.setFallbackModel(resolveEnvOverride(env, "GEMINI_FALLBACK_MODEL", getString(root, env, "gemini.api.fallback-model", gemini.getFallbackModel())));
         gemini.setTimeoutSeconds(getInt(root, env, "gemini.api.timeout-seconds", gemini.getTimeoutSeconds()));
 
         return new AppConfig(source, organizze, gemini);

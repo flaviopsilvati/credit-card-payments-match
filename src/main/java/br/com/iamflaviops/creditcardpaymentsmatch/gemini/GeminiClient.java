@@ -37,13 +37,19 @@ public class GeminiClient {
         this.httpClient = httpClient;
     }
 
+    private static final class RetryableModelException extends RuntimeException {
+        private final GeminiApiException causeException;
+
+        private RetryableModelException(GeminiApiException causeException) {
+            super(causeException.getMessage(), causeException);
+            this.causeException = causeException;
+        }
+    }
+
     public String generateStructuredJson(String prompt, Map<String, Object> responseSchema) {
         if (!properties.isConfigured()) {
             throw new GeminiApiException("Gemini API is not configured or disabled.");
         }
-
-        var path = String.format("/v1beta/models/%s:generateContent", properties.getModel().trim());
-        var uri = URI.create(properties.normalizedBaseUrl() + path);
 
         var payload = Map.of(
             "contents", List.of(
@@ -62,6 +68,45 @@ public class GeminiClient {
             throw new GeminiApiException("Failed to serialize Gemini request payload", e);
         }
 
+        var primaryModel = properties.getModel().trim();
+        var fallbackModel = resolveFallbackModel(primaryModel);
+
+        try {
+            return callModel(primaryModel, body);
+        } catch (RetryableModelException primaryFailure) {
+            if (fallbackModel == null) {
+                throw primaryFailure.causeException;
+            }
+            System.err.printf(
+                "Aviso: modelo %s indisponível; tentando fallback %s...%n",
+                primaryModel, fallbackModel
+            );
+            try {
+                return callModel(fallbackModel, body);
+            } catch (RetryableModelException fallbackFailure) {
+                throw new GeminiApiException(
+                    primaryFailure.causeException.getMessage()
+                        + " | Fallback failed: "
+                        + fallbackFailure.causeException.getMessage(),
+                    fallbackFailure.causeException
+                );
+            }
+        }
+    }
+
+    private String resolveFallbackModel(String primaryModel) {
+        var raw = properties.getFallbackModel();
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        var trimmed = raw.trim();
+        return trimmed.equalsIgnoreCase(primaryModel) ? null : trimmed;
+    }
+
+    private String callModel(String model, String body) {
+        var path = String.format("/v1beta/models/%s:generateContent", model);
+        var uri = URI.create(properties.normalizedBaseUrl() + path);
+
         var request = HttpRequest.newBuilder(uri)
             .timeout(Duration.ofSeconds(Math.max(1, properties.getTimeoutSeconds())))
             .header("x-goog-api-key", properties.getKey().trim())
@@ -77,17 +122,27 @@ public class GeminiClient {
             Thread.currentThread().interrupt();
             throw new GeminiApiException("Interrupted while calling Gemini API: " + path, e);
         } catch (IOException e) {
-            throw new GeminiApiException("Failed to call Gemini API: " + path, e);
+            throw new RetryableModelException(
+                new GeminiApiException("Failed to call Gemini API: " + path, e)
+            );
         }
 
         int status = response.statusCode();
         if (status != 200) {
-            throw new GeminiApiException(
+            var ex = new GeminiApiException(
                 String.format("Gemini API returned HTTP %d for %s: %s", status, path, response.body())
             );
+            if (isRetryableStatus(status)) {
+                throw new RetryableModelException(ex);
+            }
+            throw ex;
         }
 
         return extractText(response.body());
+    }
+
+    private static boolean isRetryableStatus(int status) {
+        return status == 429 || status >= 500;
     }
 
     private String extractText(String responseJson) {
