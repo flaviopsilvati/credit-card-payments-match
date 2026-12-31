@@ -13,6 +13,7 @@
 		<maven.compiler.release>17</maven.compiler.release>
 		<jackson.version>2.13.1</jackson.version>
 		<snakeyaml.version>1.29</snakeyaml.version>
+		<pdfbox.version>3.0.3</pdfbox.version>
 		<junit.version>5.8.2</junit.version>
 		<mockito.version>4.0.0</mockito.version>
 		<bytebuddy.version>1.11.22</bytebuddy.version>
@@ -50,6 +51,12 @@
 			<groupId>org.yaml</groupId>
 			<artifactId>snakeyaml</artifactId>
 			<version>${snakeyaml.version}</version>
+		</dependency>
+
+		<dependency>
+			<groupId>org.apache.pdfbox</groupId>
+			<artifactId>pdfbox</artifactId>
+			<version>${pdfbox.version}</version>
 		</dependency>
 
 		<dependency>

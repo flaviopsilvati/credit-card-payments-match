@@ -3,6 +3,7 @@ package br.com.iamflaviops.creditcardpaymentsmatch;
 import br.com.iamflaviops.creditcardpaymentsmatch.correction.CorrectionPlan;
 import br.com.iamflaviops.creditcardpaymentsmatch.correction.OrganizzeCorrectionPlanner;
 import br.com.iamflaviops.creditcardpaymentsmatch.correction.OrganizzeCorrectionRunner;
+import br.com.iamflaviops.creditcardpaymentsmatch.io.BradescoStatementReader;
 import br.com.iamflaviops.creditcardpaymentsmatch.io.StatementFileReaderBradesco;
 import br.com.iamflaviops.creditcardpaymentsmatch.io.StatementFileReaderOrganizze;
 import br.com.iamflaviops.creditcardpaymentsmatch.matcher.StatementsMatcher;
@@ -13,7 +14,10 @@ import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeInteractive
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeInvoiceExpanded;
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeStatementMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.MonthDay;
@@ -156,5 +160,97 @@ public class CreditCardPaymentsMatchApplicationRunnerTests {
         app.run();
 
         verify(correctionRunner).proposeAndApply(plan, invoice.transactions());
+    }
+
+    @Test
+    void commandLineRunnerWithPdfSourceShouldUsePdfReaderWhenPdfExists(@TempDir Path tempDir) throws Exception {
+        Path pdfPath = tempDir.resolve("bradesco.pdf");
+        Path txtPath = tempDir.resolve("bradesco.txt");
+        Files.createFile(pdfPath);
+
+        var txtReader = mock(BradescoStatementReader.class);
+        var pdfReader = mock(BradescoStatementReader.class);
+        var organizzeReader = mock(StatementFileReaderOrganizze.class);
+        var matcher = mock(StatementsMatcher.class);
+
+        var tx = List.of(new Transaction(MonthDay.of(12, 1), "10,00"));
+        when(pdfReader.read(pdfPath)).thenReturn(tx);
+        when(organizzeReader.read(any())).thenReturn(tx);
+        when(matcher.matchStatements(tx, tx)).thenReturn(List.of());
+
+        var app = new CreditCardPaymentsMatchApplication(
+            txtReader, pdfReader, organizzeReader,
+            mock(OrganizzeApiProperties.class), mock(OrganizzeInteractiveSelector.class),
+            mock(OrganizzeStatementMapper.class), mock(OrganizzeCorrectionPlanner.class),
+            mock(OrganizzeCorrectionRunner.class), matcher,
+            "pdf", pdfPath, txtPath, "file"
+        );
+
+        app.run();
+
+        verify(pdfReader).read(pdfPath);
+        verifyNoInteractions(txtReader);
+    }
+
+    @Test
+    void commandLineRunnerWithPdfSourceShouldFallbackToTxtWhenPdfMissing(@TempDir Path tempDir) throws Exception {
+        Path pdfPath = tempDir.resolve("missing.pdf");
+        Path txtPath = tempDir.resolve("bradesco.txt");
+        Files.createFile(txtPath);
+
+        var txtReader = mock(BradescoStatementReader.class);
+        var pdfReader = mock(BradescoStatementReader.class);
+        var organizzeReader = mock(StatementFileReaderOrganizze.class);
+        var matcher = mock(StatementsMatcher.class);
+
+        var tx = List.of(new Transaction(MonthDay.of(12, 1), "10,00"));
+        when(txtReader.read(txtPath)).thenReturn(tx);
+        when(organizzeReader.read(any())).thenReturn(tx);
+        when(matcher.matchStatements(tx, tx)).thenReturn(List.of());
+
+        var app = new CreditCardPaymentsMatchApplication(
+            txtReader, pdfReader, organizzeReader,
+            mock(OrganizzeApiProperties.class), mock(OrganizzeInteractiveSelector.class),
+            mock(OrganizzeStatementMapper.class), mock(OrganizzeCorrectionPlanner.class),
+            mock(OrganizzeCorrectionRunner.class), matcher,
+            "pdf", pdfPath, txtPath, "file"
+        );
+
+        app.run();
+
+        verify(txtReader).read(txtPath);
+        verifyNoInteractions(pdfReader);
+    }
+
+    @Test
+    void commandLineRunnerWithPdfSourceShouldFailWhenNeitherFileExists(@TempDir Path tempDir) {
+        Path pdfPath = tempDir.resolve("missing.pdf");
+        Path txtPath = tempDir.resolve("missing.txt");
+
+        var app = new CreditCardPaymentsMatchApplication(
+            mock(BradescoStatementReader.class), mock(BradescoStatementReader.class),
+            mock(StatementFileReaderOrganizze.class), mock(OrganizzeApiProperties.class),
+            mock(OrganizzeInteractiveSelector.class), mock(OrganizzeStatementMapper.class),
+            mock(OrganizzeCorrectionPlanner.class), mock(OrganizzeCorrectionRunner.class),
+            mock(StatementsMatcher.class),
+            "pdf", pdfPath, txtPath, "file"
+        );
+
+        assertThrows(IllegalStateException.class, app::run);
+    }
+
+    @Test
+    void commandLineRunnerWithInvalidBradescoSourceShouldThrowIllegalArgumentException() {
+        var app = new CreditCardPaymentsMatchApplication(
+            mock(BradescoStatementReader.class), mock(BradescoStatementReader.class),
+            mock(StatementFileReaderOrganizze.class), mock(OrganizzeApiProperties.class),
+            mock(OrganizzeInteractiveSelector.class), mock(OrganizzeStatementMapper.class),
+            mock(OrganizzeCorrectionPlanner.class), mock(OrganizzeCorrectionRunner.class),
+            mock(StatementsMatcher.class),
+            "csv", Paths.get("a.pdf"), Paths.get("a.txt"), "file"
+        );
+
+        var ex = assertThrows(IllegalArgumentException.class, app::run);
+        assertTrue(ex.getMessage().contains("csv"));
     }
 }

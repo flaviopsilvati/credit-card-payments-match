@@ -34,6 +34,7 @@ build/
 
 ### Custom ###
 src/main/resources/**.txt
+src/main/resources/**.pdf
 src/main/resources/application-local.yml
 .DS_Store
 prompt.md

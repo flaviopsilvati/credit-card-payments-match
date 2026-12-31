@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-public class StatementFileReaderBradesco implements StatementFileReader {
+public class StatementFileReaderBradesco implements BradescoStatementReader {
 
     private static final Map<String, Integer> MONTHS = Map.ofEntries(
         Map.entry("JAN", 1), Map.entry("FEV", 2), Map.entry("MAR", 3), Map.entry("ABR", 4),
@@ -34,6 +34,7 @@ public class StatementFileReaderBradesco implements StatementFileReader {
             .toList();
     }
 
+    @Override
     public List<BradescoEntry> readDetailed(Path path) {
         try (var reader = Files.newBufferedReader(path)) {
             var lines = reader.lines()

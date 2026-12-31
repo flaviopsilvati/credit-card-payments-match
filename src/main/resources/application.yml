@@ -1,3 +1,8 @@
+bradesco:
+  source: ${BRADESCO_SOURCE:pdf}
+  pdf-path: ${BRADESCO_PDF_PATH:src/main/resources/bradesco.pdf}
+  txt-path: ${BRADESCO_TXT_PATH:src/main/resources/bradesco.txt}
+
 organizze:
   source: ${ORGANIZZE_SOURCE:api}
   api:

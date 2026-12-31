@@ -21,17 +21,38 @@ public final class AppConfig {
     private static final String LOCAL_CONFIG = "application-local.yml";
     private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^}:]+)(?::([^}]*))?}");
 
+    private final String bradescoSource;
+    private final String bradescoPdfPath;
+    private final String bradescoTxtPath;
     private final String organizzeSource;
     private final OrganizzeApiProperties organizzeApiProperties;
     private final GeminiApiProperties geminiApiProperties;
 
     private AppConfig(
+            String bradescoSource,
+            String bradescoPdfPath,
+            String bradescoTxtPath,
             String organizzeSource,
             OrganizzeApiProperties organizzeApiProperties,
             GeminiApiProperties geminiApiProperties) {
+        this.bradescoSource = bradescoSource;
+        this.bradescoPdfPath = bradescoPdfPath;
+        this.bradescoTxtPath = bradescoTxtPath;
         this.organizzeSource = organizzeSource;
         this.organizzeApiProperties = organizzeApiProperties;
         this.geminiApiProperties = geminiApiProperties;
+    }
+
+    public String bradescoSource() {
+        return bradescoSource;
+    }
+
+    public String bradescoPdfPath() {
+        return bradescoPdfPath;
+    }
+
+    public String bradescoTxtPath() {
+        return bradescoTxtPath;
     }
 
     public String organizzeSource() {
@@ -65,6 +86,9 @@ public final class AppConfig {
     }
 
     static AppConfig fromMap(Map<String, Object> root, Map<String, String> env) {
+        var bradescoSource = resolveEnvOverride(env, "BRADESCO_SOURCE", getString(root, env, "bradesco.source", "pdf"));
+        var bradescoPdfPath = resolveEnvOverride(env, "BRADESCO_PDF_PATH", getString(root, env, "bradesco.pdf-path", "src/main/resources/bradesco.pdf"));
+        var bradescoTxtPath = resolveEnvOverride(env, "BRADESCO_TXT_PATH", getString(root, env, "bradesco.txt-path", "src/main/resources/bradesco.txt"));
         var source = resolveEnvOverride(env, "ORGANIZZE_SOURCE", getString(root, env, "organizze.source", "api"));
 
         var organizze = new OrganizzeApiProperties();
@@ -84,7 +108,7 @@ public final class AppConfig {
         gemini.setFallbackModel(resolveEnvOverride(env, "GEMINI_FALLBACK_MODEL", getString(root, env, "gemini.api.fallback-model", gemini.getFallbackModel())));
         gemini.setTimeoutSeconds(getInt(root, env, "gemini.api.timeout-seconds", gemini.getTimeoutSeconds()));
 
-        return new AppConfig(source, organizze, gemini);
+        return new AppConfig(bradescoSource, bradescoPdfPath, bradescoTxtPath, source, organizze, gemini);
     }
 
     private static void mergeYamlResource(ClassLoader classLoader, String resourceName, Map<String, Object> target) {

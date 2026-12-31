@@ -66,12 +66,17 @@ public class AppConfigTests {
             "application-local.yml", localYaml
         ));
         var env = Map.of(
+            "BRADESCO_SOURCE", "txt",
+            "BRADESCO_PDF_PATH", "/custom/fatura.pdf",
             "ORGANIZZE_API_KEY", "env-organizze-key",
             "GEMINI_ENABLED", "false"
         );
 
         var config = AppConfig.load(cl, env);
 
+        assertEquals("txt", config.bradescoSource());
+        assertEquals("/custom/fatura.pdf", config.bradescoPdfPath());
+        assertEquals("src/main/resources/bradesco.txt", config.bradescoTxtPath());
         assertEquals("api", config.organizzeSource());
         assertEquals("local@example.com", config.organizzeApiProperties().getEmail());
         assertEquals("env-organizze-key", config.organizzeApiProperties().getKey());

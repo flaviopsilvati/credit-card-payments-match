@@ -5,9 +5,11 @@ import br.com.iamflaviops.creditcardpaymentsmatch.correction.OrganizzeCorrection
 import br.com.iamflaviops.creditcardpaymentsmatch.correction.OrganizzeCorrectionRunner;
 import br.com.iamflaviops.creditcardpaymentsmatch.gemini.GeminiClient;
 import br.com.iamflaviops.creditcardpaymentsmatch.gemini.OrganizzeCorrectionEnricher;
+import br.com.iamflaviops.creditcardpaymentsmatch.io.BradescoStatementReader;
 import br.com.iamflaviops.creditcardpaymentsmatch.io.StatementFileReader;
 import br.com.iamflaviops.creditcardpaymentsmatch.io.StatementFileReaderBradesco;
 import br.com.iamflaviops.creditcardpaymentsmatch.io.StatementFileReaderOrganizze;
+import br.com.iamflaviops.creditcardpaymentsmatch.io.StatementPdfReaderBradesco;
 import br.com.iamflaviops.creditcardpaymentsmatch.matcher.StatementsMatcher;
 import br.com.iamflaviops.creditcardpaymentsmatch.model.BradescoEntry;
 import br.com.iamflaviops.creditcardpaymentsmatch.organizze.OrganizzeApiClient;
@@ -19,11 +21,15 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.List;
 
 public class CreditCardPaymentsMatchApplication {
 
-	private final StatementFileReaderBradesco statementFileReaderBradesco;
+	private final BradescoStatementReader bradescoTxtReader;
+	private final BradescoStatementReader bradescoPdfReader;
 	private final StatementFileReader statementFileReaderOrganizze;
 	private final OrganizzeApiProperties organizzeApiProperties;
 	private final OrganizzeInteractiveSelector organizzeInteractiveSelector;
@@ -31,6 +37,9 @@ public class CreditCardPaymentsMatchApplication {
 	private final OrganizzeCorrectionPlanner organizzeCorrectionPlanner;
 	private final OrganizzeCorrectionRunner organizzeCorrectionRunner;
 	private final StatementsMatcher matcher;
+	private final String bradescoSource;
+	private final Path bradescoPdfPath;
+	private final Path bradescoTxtPath;
 	private final String organizzeSource;
 	private final PrintStream output;
 
@@ -46,6 +55,7 @@ public class CreditCardPaymentsMatchApplication {
 			String organizzeSource) {
 		this(
 			statementFileReaderBradesco,
+			new StatementPdfReaderBradesco(),
 			statementFileReaderOrganizze,
 			organizzeApiProperties,
 			organizzeInteractiveSelector,
@@ -53,13 +63,17 @@ public class CreditCardPaymentsMatchApplication {
 			organizzeCorrectionPlanner,
 			organizzeCorrectionRunner,
 			matcher,
+			"txt",
+			Paths.get("src", "main", "resources", "bradesco.pdf"),
+			Paths.get("src", "main", "resources", "bradesco.txt"),
 			organizzeSource,
 			System.out
 		);
 	}
 
-	CreditCardPaymentsMatchApplication(
-			StatementFileReaderBradesco statementFileReaderBradesco,
+	public CreditCardPaymentsMatchApplication(
+			BradescoStatementReader bradescoTxtReader,
+			BradescoStatementReader bradescoPdfReader,
 			StatementFileReaderOrganizze statementFileReaderOrganizze,
 			OrganizzeApiProperties organizzeApiProperties,
 			OrganizzeInteractiveSelector organizzeInteractiveSelector,
@@ -67,9 +81,45 @@ public class CreditCardPaymentsMatchApplication {
 			OrganizzeCorrectionPlanner organizzeCorrectionPlanner,
 			OrganizzeCorrectionRunner organizzeCorrectionRunner,
 			StatementsMatcher matcher,
+			String bradescoSource,
+			Path bradescoPdfPath,
+			Path bradescoTxtPath,
+			String organizzeSource) {
+		this(
+			bradescoTxtReader,
+			bradescoPdfReader,
+			statementFileReaderOrganizze,
+			organizzeApiProperties,
+			organizzeInteractiveSelector,
+			organizzeStatementMapper,
+			organizzeCorrectionPlanner,
+			organizzeCorrectionRunner,
+			matcher,
+			bradescoSource,
+			bradescoPdfPath,
+			bradescoTxtPath,
+			organizzeSource,
+			System.out
+		);
+	}
+
+	CreditCardPaymentsMatchApplication(
+			BradescoStatementReader bradescoTxtReader,
+			BradescoStatementReader bradescoPdfReader,
+			StatementFileReaderOrganizze statementFileReaderOrganizze,
+			OrganizzeApiProperties organizzeApiProperties,
+			OrganizzeInteractiveSelector organizzeInteractiveSelector,
+			OrganizzeStatementMapper organizzeStatementMapper,
+			OrganizzeCorrectionPlanner organizzeCorrectionPlanner,
+			OrganizzeCorrectionRunner organizzeCorrectionRunner,
+			StatementsMatcher matcher,
+			String bradescoSource,
+			Path bradescoPdfPath,
+			Path bradescoTxtPath,
 			String organizzeSource,
 			PrintStream output) {
-		this.statementFileReaderBradesco = statementFileReaderBradesco;
+		this.bradescoTxtReader = bradescoTxtReader;
+		this.bradescoPdfReader = bradescoPdfReader;
 		this.statementFileReaderOrganizze = statementFileReaderOrganizze;
 		this.organizzeApiProperties = organizzeApiProperties;
 		this.organizzeInteractiveSelector = organizzeInteractiveSelector;
@@ -77,6 +127,9 @@ public class CreditCardPaymentsMatchApplication {
 		this.organizzeCorrectionPlanner = organizzeCorrectionPlanner;
 		this.organizzeCorrectionRunner = organizzeCorrectionRunner;
 		this.matcher = matcher;
+		this.bradescoSource = bradescoSource;
+		this.bradescoPdfPath = bradescoPdfPath;
+		this.bradescoTxtPath = bradescoTxtPath;
 		this.organizzeSource = organizzeSource;
 		this.output = output;
 	}
@@ -104,6 +157,7 @@ public class CreditCardPaymentsMatchApplication {
 
 		var app = new CreditCardPaymentsMatchApplication(
 			new StatementFileReaderBradesco(),
+			new StatementPdfReaderBradesco(),
 			new StatementFileReaderOrganizze(),
 			organizzeApiProperties,
 			organizzeInteractiveSelector,
@@ -111,6 +165,9 @@ public class CreditCardPaymentsMatchApplication {
 			planner,
 			runner,
 			new StatementsMatcher(),
+			config.bradescoSource(),
+			Paths.get(config.bradescoPdfPath()),
+			Paths.get(config.bradescoTxtPath()),
 			config.organizzeSource()
 		);
 
@@ -118,14 +175,13 @@ public class CreditCardPaymentsMatchApplication {
 	}
 
 	public void run() {
-		var bradescoPath = Paths.get("src", "main", "resources", "bradesco.txt");
-
 		if ("file".equalsIgnoreCase(organizzeSource)) {
 			output.println("Reading Organizze entries from file fallback: src/main/resources/organizze.txt");
 			var statementOrganizze = statementFileReaderOrganizze.read(
 				Paths.get("src", "main", "resources", "organizze.txt")
 			);
-			var statementBradesco = statementFileReaderBradesco.read(bradescoPath);
+			var bradescoInput = resolveBradescoInput();
+			var statementBradesco = bradescoInput.reader().read(bradescoInput.path());
 			var result = matcher.matchStatements(statementBradesco, statementOrganizze);
 			output.println("---------Results---------");
 			result.forEach(output::println);
@@ -145,7 +201,8 @@ public class CreditCardPaymentsMatchApplication {
 			invoice.id(),
 			invoice.date());
 
-		var bradescoEntries = statementFileReaderBradesco.readDetailed(bradescoPath);
+		var bradescoInput = resolveBradescoInput();
+		List<BradescoEntry> bradescoEntries = bradescoInput.reader().readDetailed(bradescoInput.path());
 		var statementBradesco = bradescoEntries.stream()
 			.map(BradescoEntry::toTransaction)
 			.toList();
@@ -157,5 +214,36 @@ public class CreditCardPaymentsMatchApplication {
 
 		var plan = organizzeCorrectionPlanner.plan(bradescoEntries, invoice);
 		organizzeCorrectionRunner.proposeAndApply(plan, invoice.transactions());
+	}
+
+	private BradescoInput resolveBradescoInput() {
+		if ("txt".equalsIgnoreCase(bradescoSource)) {
+			output.println("Reading Bradesco statement from text fallback: " + bradescoTxtPath);
+			return new BradescoInput(bradescoTxtReader, bradescoTxtPath);
+		}
+
+		if (!"pdf".equalsIgnoreCase(bradescoSource)) {
+			throw new IllegalArgumentException(
+				"Invalid value for bradesco.source: '" + bradescoSource + "'. Expected 'pdf' or 'txt'."
+			);
+		}
+
+		if (Files.exists(bradescoPdfPath)) {
+			output.println("Reading Bradesco statement from PDF: " + bradescoPdfPath);
+			return new BradescoInput(bradescoPdfReader, bradescoPdfPath);
+		}
+
+		if (Files.exists(bradescoTxtPath)) {
+			output.println("Bradesco PDF not found at " + bradescoPdfPath
+				+ "; falling back to text file: " + bradescoTxtPath);
+			return new BradescoInput(bradescoTxtReader, bradescoTxtPath);
+		}
+
+		throw new IllegalStateException(
+			"Neither Bradesco PDF (" + bradescoPdfPath + ") nor fallback text file (" + bradescoTxtPath + ") was found."
+		);
+	}
+
+	private record BradescoInput(BradescoStatementReader reader, Path path) {
 	}
 }
